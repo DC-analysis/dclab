@@ -105,6 +105,27 @@ def test_config_save_load():
         pass
 
 
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
+def test_config_save_load_online_filter(tmp_path):
+    """Online filter limits were loaded as strings"""
+    ds = new_dataset(retrieve_data("fmt-hdf5_image-mask-blood_2021.zip"))
+    assert ds.config["online_filter"]["area_um min"] == 50, "sanity check"
+    cfg_file = tmp_path / "test_dclab_rtdc_config.txt"
+    ds.config.save(cfg_file)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", dccfg.WrongConfigurationTypeWarning)
+        loaded = dccfg.Configuration(files=[cfg_file])
+    assert equals(loaded, ds.config)
+    online_filter = loaded["online_filter"]
+    assert online_filter["area_um min"] == 50
+    assert isinstance(online_filter["area_um min"], float)
+    assert np.allclose(online_filter["deform max"], 0.2)
+    assert online_filter["size_x max"] == 80
+    assert isinstance(online_filter["size_x max"], int)
+    assert online_filter["size_x soft limit"] is False
+
+
 def test_config_save_load_hash_in_value(tmp_path):
     """A hash in a value must not be treated as a comment"""
     cfg = dccfg.Configuration()

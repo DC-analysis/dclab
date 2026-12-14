@@ -12,6 +12,7 @@ import warnings
 import h5py
 import hdf5plugin
 import numpy as np
+import numpy.typing as npt
 
 from .. import definitions as dfn
 from ..util import hashobj
@@ -47,6 +48,37 @@ FEATURES_UINT64 = [
 
 class StoringPerishableBasinWarning(UserWarning):
     pass
+
+
+def get_lossless_dtype(data: np.ndarray, dtype: npt.DTypeLike) -> np.dtype:
+    """Return `dtype` if `data` can be cast to it without loss
+
+    Otherwise, return a dtype that can hold `data` without loss: a
+    signed integer dtype for integer data (e.g. negative values) and
+    the floating point dtype of `data` for non-integer data.
+    """
+    dtype = np.dtype(dtype)
+    if data.size == 0 or np.issubdtype(data.dtype, np.bool_):
+        return dtype
+    if np.issubdtype(dtype, np.floating):
+        return np.result_type(data.dtype, dtype)
+    if (not np.issubdtype(data.dtype, np.integer)
+            and (not np.all(np.isfinite(data))
+                 or np.any(data != np.round(data)))):
+        # fractional values, nan or inf
+        if np.issubdtype(data.dtype, np.floating):
+            return data.dtype
+        else:
+            return np.dtype(np.float64)
+    if np.issubdtype(dtype, np.integer):
+        info = np.iinfo(dtype)
+        if info.min <= np.min(data) and np.max(data) <= info.max:
+            return dtype
+    for dtype_int in [np.int32, np.int64]:
+        info = np.iinfo(dtype_int)
+        if info.min <= np.min(data) and np.max(data) <= info.max:
+            return np.dtype(dtype_int)
+    return np.dtype(np.float64)
 
 
 class RTDCWriter:
@@ -522,6 +554,27 @@ class RTDCWriter:
             dtype = np.uint64
         else:
             dtype = None
+
+        if (dtype is not None
+                and feat != "index"
+                and dfn.scalar_feature_exists(feat)):
+            # Never lose information by casting to an unsigned integer
+            # type (e.g. negative or fractional `fl1_max` values of
+            # old Shape-In data).
+            dtype = get_lossless_dtype(np.atleast_1d(data), dtype)
+            if (feat in events
+                    and get_lossless_dtype(np.atleast_1d(data),
+                                           events[feat].dtype)
+                    != events[feat].dtype):
+                # Convert the existing data to a dtype that can also
+                # hold the new data.
+                dtype = np.result_type(events[feat].dtype, dtype)
+                data_existing = events[feat][:]
+                del events[feat]
+                self.write_ndarray(group=events,
+                                   name=feat,
+                                   data=data_existing,
+                                   dtype=dtype)
 
         if feat == "index":
             # By design, the index must be a simple enumeration.

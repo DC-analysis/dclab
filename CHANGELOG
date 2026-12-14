@@ -1,3 +1,8 @@
+0.75.2
+ - fix: `RTDCWriter` stored `fl1_max`, `fl2_max`, and `fl3_max` as uint32
+   values, which set negative values (old Shape-In data) to zero and
+   truncated fractional values (e.g. 0.1); such data are now stored with
+   a lossless dtype (#432)
 0.75.1
  - fix: `dclab-tdms2rtdc` without nptdms deleted an existing output
    file and raised an AttributeError instead of ModuleNotFoundError

@@ -429,6 +429,65 @@ def test_empty_array():
         hw.store_feature("deform", [])
 
 
+def test_fl_max_lossless(tmp_path):
+    """fl?_max is stored as uint32, unless that would change the data
+
+    Old versions of Shape-In stored negative and fractional (0.1)
+    values, which were set to 0 when they were stored as uint32.
+    """
+    path = tmp_path / "test.rtdc"
+    fl1 = np.array([-20, -1, 0.1, 5.7])
+    fl2 = np.array([-3, 4, 120], dtype=np.int16)
+    fl3 = np.array([1, 2, 3], dtype=np.float64)
+    with RTDCWriter(path) as hw:
+        hw.store_feature("fl1_max", fl1)
+        hw.store_feature("fl2_max", fl2)
+        hw.store_feature("fl3_max", fl3)
+    with h5py.File(path) as h5:
+        assert np.all(h5["events/fl1_max"][:] == fl1)
+        assert h5["events/fl1_max"].dtype == np.float64
+        assert np.all(h5["events/fl2_max"][:] == fl2)
+        assert h5["events/fl2_max"].dtype == np.int32
+        # no change for valid data
+        assert np.all(h5["events/fl3_max"][:] == fl3)
+        assert h5["events/fl3_max"].dtype == np.uint32
+
+
+def test_fl_max_lossless_append(tmp_path):
+    """Existing uint32 data are converted when new data do not fit"""
+    path = tmp_path / "test.rtdc"
+    with RTDCWriter(path) as hw:
+        hw.store_feature("fl1_max", np.array([1, 2]))
+        hw.store_feature("fl1_max", np.array([3]))
+    with h5py.File(path) as h5:
+        assert h5["events/fl1_max"].dtype == np.uint32
+
+    with RTDCWriter(path) as hw:
+        hw.store_feature("fl1_max", np.array([-3, 4]))
+    with h5py.File(path) as h5:
+        assert np.all(h5["events/fl1_max"][:] == [1, 2, 3, -3, 4])
+        assert h5["events/fl1_max"].dtype == np.int64
+        assert h5["events/fl1_max"].attrs["min"] == -3
+        assert h5["events/fl1_max"].attrs["max"] == 4
+
+    with RTDCWriter(path) as hw:
+        hw.store_feature("fl1_max", np.array([0.5]))
+        # valid data are stored in the existing dtype
+        hw.store_feature("fl1_max", np.array([6]))
+    with h5py.File(path) as h5:
+        assert np.all(h5["events/fl1_max"][:] == [1, 2, 3, -3, 4, 0.5, 6])
+        assert h5["events/fl1_max"].dtype == np.float64
+
+
+def test_fl_max_lossless_export(tmp_path):
+    ds = dclab.new_dataset({"fl1_max": np.array([-20, -1, 0.1, 5.7]),
+                            "deform": np.linspace(0.01, 0.1, 4)})
+    path = tmp_path / "exported.rtdc"
+    ds.export.hdf5(path, features=["fl1_max", "deform"])
+    with dclab.new_dataset(path) as ds2:
+        assert np.all(ds2["fl1_max"] == ds["fl1_max"])
+
+
 def test_index_increment():
     rtdc_file = tempfile.mktemp(suffix=".rtdc",
                                 prefix="dclab_test_error_")

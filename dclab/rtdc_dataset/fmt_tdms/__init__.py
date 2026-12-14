@@ -3,6 +3,7 @@ import copy
 import pathlib
 import time
 from typing import TYPE_CHECKING
+import warnings
 
 import numpy as np
 
@@ -18,6 +19,7 @@ from .exc import ContourIndexingError  # noqa:F401
 from .exc import InvalidTDMSFileFormatError  # noqa:F401
 from .exc import IncompleteTDMSFileFormatError
 from .exc import InvalidVideoFileError  # noqa:F401
+from .exc import UnequalFeatureLengthsWarning
 
 #: Minimum version of npTDMS required for the .tdms file format
 NPTDMS_MIN_VERSION = "1.13.0"
@@ -364,6 +366,18 @@ class RTDC_TDMS(RTDCBase):
         if len(self._events) == 0:
             raise IncompleteTDMSFileFormatError(
                 f"No usable feature data found in '{tdms_filename}'!")
+        lengths = {feat: len(data) for feat, data in self._events.items()}
+        size = min(lengths.values())
+        longer = sorted(feat for feat in lengths if lengths[feat] > size)
+        if longer:
+            # Only keep the events for which all features are available.
+            warnings.warn(
+                f"The features in '{tdms_filename}' have different lengths! "
+                f"Cropping the features {', '.join(longer)} to the "
+                f"{size} events for which all features are available.",
+                UnequalFeatureLengthsWarning)
+            for feat in longer:
+                self._events[feat] = self._events[feat][:size]
 
         self.config, config_paths = self.extract_tdms_config(
             self.path,

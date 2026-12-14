@@ -28,3 +28,7 @@ class SlowVideoWarning(UserWarning):
 
 class MultipleSamplesPerEventFound(UserWarning):
     """Ambiguities in trace data"""
+
+
+class UnequalFeatureLengthsWarning(UserWarning):
+    """Features in the .tdms file have different lengths"""

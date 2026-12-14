@@ -293,6 +293,37 @@ def test_incomplete_last_segment_zero_filled():
         assert not np.any(trace[2563:])
 
 
+def test_unequal_feature_lengths_cropped(tmp_path):
+    """Features of a (complete) .tdms file with different lengths"""
+    path = retrieve_data("fmt-tdms_minimal_2016.zip")
+    tdms = nptdms.TdmsFile(str(path))
+    channels = []
+    for group in tdms.groups():
+        for ch in group.channels():
+            # "area" is the convex hull area `area_cvx`
+            size = 140 if ch.name == "area" else 150
+            channels.append(nptdms.ChannelObject(group.name, ch.name,
+                                                 ch.data[:size],
+                                                 properties=ch.properties))
+    with nptdms.TdmsWriter(str(path)) as writer:
+        writer.write_segment([nptdms.RootObject(tdms.properties)] + channels)
+    assert not nptdms.TdmsFile(str(path)).file_status.incomplete_final_segment
+
+    with pytest.warns(dclab.rtdc_dataset.fmt_tdms.UnequalFeatureLengthsWarning,
+                      match="Cropping the features .*frame.* to the 140"):
+        ds = new_dataset(path)
+    assert len(ds) == 140
+    for feat in ["area_cvx", "frame", "pos_x", "deform"]:
+        assert len(ds[feat]) == 140
+    assert np.all(ds["area_cvx"] == tdms["Cell Track"]["area"].data[:140])
+    # this used to fail with an IndexError
+    ds.export.hdf5(tmp_path / "exported.rtdc",
+                   features=["area_cvx", "frame", "pos_x", "deform"])
+    with new_dataset(tmp_path / "exported.rtdc") as ds2:
+        assert len(ds2) == 140
+        assert np.all(ds2["frame"] == ds["frame"])
+
+
 def test_old_nptdms_does_not_break_import(tmp_path):
     """An old version of npTDMS only disables the .tdms file format"""
     fake = tmp_path / "fake" / "nptdms"

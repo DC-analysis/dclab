@@ -2,6 +2,10 @@
  - fix: `dclab-tdms2rtdc` without nptdms deleted an existing output
    file and raised an AttributeError instead of ModuleNotFoundError
    (#429)
+ - fix: export of .tdms data crashed with an IndexError if the features
+   in the .tdms file had different lengths; the features are now
+   cropped to the shortest feature (`UnequalFeatureLengthsWarning`)
+   (#430)
  - setup: require nptdms>=1.13.0 instead of nptdms<1.9 (fixes NumPy 2.5
    deprecation warnings); since npTDMS 1.9, the missing data of
    incompletely written .tdms files are no longer filled with zeros,

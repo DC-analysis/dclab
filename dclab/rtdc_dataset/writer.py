@@ -50,6 +50,13 @@ class StoringPerishableBasinWarning(UserWarning):
     pass
 
 
+class UnexpectedFeatureDTypeWarning(UserWarning):
+    """Feature data cannot be stored with the expected dtype
+
+    E.g. negative `fl1_max` values (uint32) of old Shape-In data.
+    """
+
+
 def get_lossless_dtype(data: np.ndarray, dtype: npt.DTypeLike) -> np.dtype:
     """Return `dtype` if `data` can be cast to it without loss
 
@@ -561,7 +568,15 @@ class RTDCWriter:
             # Never lose information by casting to an unsigned integer
             # type (e.g. negative or fractional `fl1_max` values of
             # old Shape-In data).
+            dtype_expected = np.dtype(dtype)
             dtype = get_lossless_dtype(np.atleast_1d(data), dtype)
+            if dtype != dtype_expected:
+                warnings.warn(
+                    f"The data of the feature '{feat}' cannot be stored "
+                    f"with the expected dtype '{dtype_expected}' without "
+                    f"loss (e.g. negative or fractional values), using "
+                    f"'{dtype}' instead.",
+                    UnexpectedFeatureDTypeWarning)
             if (feat in events
                     and get_lossless_dtype(np.atleast_1d(data),
                                            events[feat].dtype)

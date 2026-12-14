@@ -105,6 +105,9 @@ class TraceColumn:
                 # Load the trace data. The traces file is usually larger than
                 # the measurement file.
                 tdata = TdmsFile(str(tname))
+                # The last segment was not written completely (e.g. if
+                # the measurement was aborted).
+                incomplete = tdata.file_status.incomplete_final_segment
                 for trace_key in dfn.FLUOR_TRACES:
                     group, ch = naming.tr_data_map[trace_key]
                     try:
@@ -117,6 +120,16 @@ class TraceColumn:
                             # sections (we already tested that sampleids is
                             # equally-spaced).
                             spe = sampleids[1] - sampleids[0]
+                            size = sampleids.size * spe
+                            if incomplete and trdat.size < size:
+                                # npTDMS<1.9 filled missing data of an
+                                # incomplete last segment with zeros,
+                                # npTDMS>=1.9 only returns the data in the
+                                # file. Keep the zeros for all events.
+                                trdat = np.concatenate(
+                                    [trdat,
+                                     np.zeros(size - trdat.size,
+                                              dtype=trdat.dtype)])
                             if (trdat.size % spe) == 0:
                                 # this is the ideal case
                                 trace_array = trdat.reshape(

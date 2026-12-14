@@ -1,3 +1,12 @@
+0.75.1
+ - fix: `dclab-tdms2rtdc` without nptdms deleted an existing output
+   file and raised an AttributeError instead of ModuleNotFoundError
+   (#429)
+ - setup: require nptdms>=1.13.0 instead of nptdms<1.9 (fixes NumPy 2.5
+   deprecation warnings); since npTDMS 1.9, the missing data of
+   incompletely written .tdms files are no longer filled with zeros,
+   dclab now does this itself; an older nptdms disables the .tdms
+   file format instead of breaking `import dclab` (#429)
 0.75.0
  - feat: allow to set the number of bootstrapping iterations for
    differential features in `Rlme4` (`bs_iter`, default 1000) (#389)

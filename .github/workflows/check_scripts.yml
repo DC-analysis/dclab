@@ -52,7 +52,7 @@ jobs:
     - name: Install dependencies
       run: |
         pip install -r scripts/requirements.txt
-        pip install .
+        pip install .[tdms]
     - name: List installed packages
       run: |
         pip freeze

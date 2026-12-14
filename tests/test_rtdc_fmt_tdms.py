@@ -2,6 +2,8 @@
 import os
 import pathlib
 import shutil
+import subprocess
+import sys
 import tempfile
 
 import numpy as np
@@ -244,19 +246,80 @@ def test_hdf5_shape_trace_incomplete_last_event():
     """Trace data with an incomplete last event (size % spe != 0)"""
     path = pathlib.Path(retrieve_data("fmt-tdms_fl-image_2016.zip"))
     tpath = path.with_name(path.name[:-5] + "_traces.tdms")
-    # append a few samples to the trace data
+    # write a complete trace file with trace data for all 44 events
+    # (the last segment of the original file is incomplete) and
+    # append a few samples
     channels = []
     for group in nptdms.TdmsFile(str(tpath)).groups():
         for ch in group.channels():
             if ch.data.size:
-                channels.append(nptdms.ChannelObject(
-                    group.name, ch.name, np.concatenate([ch.data,
-                                                         ch.data[:7]])))
+                data = np.zeros(44 * 1000 + 7, dtype=ch.data.dtype)
+                data[:ch.data.size] = ch.data
+                channels.append(nptdms.ChannelObject(group.name, ch.name,
+                                                     data))
     with nptdms.TdmsWriter(str(tpath)) as writer:
         writer.write_segment(channels)
     ds = new_dataset(path)
     assert ds["trace"]["fl1_raw"].shape == (44, 1000)
     assert ds["trace"].shape == (2, 44, 1000)
+
+
+def test_incomplete_last_segment_zero_filled():
+    """The last segments of the test files were not written completely
+
+    npTDMS<1.9 filled the missing data with zeros, npTDMS>=1.9 only
+    returns the data in the file. dclab fills the missing data with
+    zeros, so that all features and traces have the same length.
+    """
+    path = retrieve_data("fmt-tdms_minimal_2016.zip")
+    tdms = nptdms.TdmsFile(str(path))
+    assert tdms.file_status.incomplete_final_segment, "sanity check"
+    area_cvx = tdms["Cell Track"]["area"].data
+    assert area_cvx.size == 155, "sanity check"
+    with new_dataset(path) as ds:
+        assert len(ds) == 156
+        assert np.all(ds["area_cvx"][:155] == area_cvx)
+        assert ds["area_cvx"][155] == 0
+        assert ds["area_cvx"].dtype == area_cvx.dtype
+
+    path = retrieve_data("fmt-tdms_fl-image_2016.zip")
+    tpath = path.with_name(path.name[:-5] + "_traces.tdms")
+    fl1_raw = nptdms.TdmsFile(str(tpath))["fluorescence traces"]["FL1raw"]
+    assert fl1_raw.data.size == 2563, "sanity check"
+    with new_dataset(path) as ds:
+        trace = ds["trace"]["fl1_raw"][:].flatten()
+        assert trace.size == 44 * 1000
+        assert np.all(trace[:2563] == fl1_raw.data)
+        assert not np.any(trace[2563:])
+
+
+def test_old_nptdms_does_not_break_import(tmp_path):
+    """An old version of npTDMS only disables the .tdms file format"""
+    fake = tmp_path / "fake" / "nptdms"
+    fake.mkdir(parents=True)
+    (fake / "__init__.py").write_text('__version__ = "1.8.0"\n')
+    path = retrieve_data("fmt-tdms_minimal_2016.zip")
+    path_out = tmp_path / "out.rtdc"
+    script = f"""
+import dclab
+from dclab import cli
+from dclab.rtdc_dataset import fmt_tdms
+assert not fmt_tdms.NPTDMS_AVAILABLE
+for func in [lambda: dclab.new_dataset({str(path)!r}),
+             lambda: cli.tdms2rtdc(path_tdms={str(path)!r},
+                                   path_rtdc={str(path_out)!r})]:
+    try:
+        func()
+    except ModuleNotFoundError as exc:
+        assert "nptdms>=1.13.0" in str(exc), exc
+        assert "version 1.8.0 is installed" in str(exc), exc
+    else:
+        raise AssertionError("No exception raised")
+"""
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(fake.parent)] + env.get("PYTHONPATH", "").split(os.pathsep))
+    subprocess.run([sys.executable, "-c", script], check=True, env=env)
 
 
 def test_fluorescence_config():

@@ -2,6 +2,8 @@
 import os
 import pathlib
 import shutil
+import subprocess
+import sys
 import tempfile
 
 import numpy as np
@@ -289,6 +291,35 @@ def test_incomplete_last_segment_zero_filled():
         assert trace.size == 44 * 1000
         assert np.all(trace[:2563] == fl1_raw.data)
         assert not np.any(trace[2563:])
+
+
+def test_old_nptdms_does_not_break_import(tmp_path):
+    """An old version of npTDMS only disables the .tdms file format"""
+    fake = tmp_path / "fake" / "nptdms"
+    fake.mkdir(parents=True)
+    (fake / "__init__.py").write_text('__version__ = "1.8.0"\n')
+    path = retrieve_data("fmt-tdms_minimal_2016.zip")
+    path_out = tmp_path / "out.rtdc"
+    script = f"""
+import dclab
+from dclab import cli
+from dclab.rtdc_dataset import fmt_tdms
+assert not fmt_tdms.NPTDMS_AVAILABLE
+for func in [lambda: dclab.new_dataset({str(path)!r}),
+             lambda: cli.tdms2rtdc(path_tdms={str(path)!r},
+                                   path_rtdc={str(path_out)!r})]:
+    try:
+        func()
+    except ModuleNotFoundError as exc:
+        assert "nptdms>=1.13.0" in str(exc), exc
+        assert "version 1.8.0 is installed" in str(exc), exc
+    else:
+        raise AssertionError("No exception raised")
+"""
+    env = dict(os.environ)
+    env["PYTHONPATH"] = os.pathsep.join(
+        [str(fake.parent)] + env.get("PYTHONPATH", "").split(os.pathsep))
+    subprocess.run([sys.executable, "-c", script], check=True, env=env)
 
 
 def test_fluorescence_config():

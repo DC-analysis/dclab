@@ -53,6 +53,9 @@ def tdms2rtdc(path_tdms=None, path_rtdc=None, compute_features=False,
     path_tdms = pathlib.Path(path_tdms).resolve()
     path_rtdc = pathlib.Path(path_rtdc)
 
+    if not fmt_tdms.NPTDMS_AVAILABLE:
+        raise ModuleNotFoundError(fmt_tdms.NPTDMS_ERROR)
+
     # Determine whether input path is a tdms file or a directory
     if path_tdms.is_dir():
         # we have a directory to search

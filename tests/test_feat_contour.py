@@ -185,10 +185,10 @@ def test_lazy_contour_type():
     assert isinstance(c2, dclab.features.contour.LazyContourList)
 
 
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_simple_contour():
-    pytest.importorskip("nptdms")
-    ds = new_dataset(retrieve_data("fmt-tdms_fl-image-bright_2017.zip"))
-    # Note: contour "3" in ds is bad!
+    ds = new_dataset(retrieve_data("fmt-hdf5_mask-contour_2018.zip"))
     cin = ds["contour"][2]
     mask = np.zeros_like(ds["image"][2], dtype="bool")
     mask[cin[:, 1], cin[:, 0]] = True

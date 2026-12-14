@@ -62,11 +62,11 @@ def test_af_brightness_called_once(monkeypatch):
     assert wrap_get_bright.calls == 1
 
 
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_simple_bright():
-    pytest.importorskip("nptdms")
-    ds = new_dataset(retrieve_data("fmt-tdms_fl-image-bright_2017.zip"))
-    for ii in range(2, 7):
-        # This stripped dataset has only 7 video frames / contours
+    ds = new_dataset(retrieve_data("fmt-hdf5_image-mask-blood_2021.zip"))
+    for ii in range(len(ds)):
         image = ds["image"][ii]
         mask = ds["mask"][ii]
         avg, std = get_bright(mask=mask, image=image, ret_data="avg,sd")
@@ -79,13 +79,13 @@ def test_simple_bright():
             std, get_bright(mask=mask, image=image, ret_data="sd"))
 
 
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_list_input_bright():
     """Use the list of np.ndarray as input."""
-    pytest.importorskip("nptdms")
-    ds = new_dataset(retrieve_data("fmt-tdms_fl-image-bright_2017.zip"))
-    # This stripped dataset has only 7 video frames / contours
+    ds = new_dataset(retrieve_data("fmt-hdf5_image-mask-blood_2021.zip"))
     image, mask, bright_avg, bright_sd = [], [], [], []
-    for ii in range(2, 7):
+    for ii in range(len(ds)):
         image.append(ds["image"][ii])
         mask.append(ds["mask"][ii])
         bright_avg.append(ds["bright_avg"][ii])

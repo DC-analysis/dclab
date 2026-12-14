@@ -4,6 +4,7 @@ An ellipse is created and the analytical and numerical solution are compared
 """
 import itertools
 
+import h5py
 import numpy as np
 import pytest
 
@@ -71,14 +72,19 @@ def get_ellipse_coords(a, b, x=0.0, y=0.0, angle=0.0, k=2):
     return pts
 
 
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_volume():
-    pytest.importorskip("nptdms")
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_minimal_2016.zip"))
+    path = retrieve_data("fmt-hdf5_reference_2025.zip")
+    # Remove the innate feature to force computation from the contour.
+    with h5py.File(path, "a") as h5:
+        vol_ref = h5["events"]["volume"][:]
+        del h5["events"]["volume"]
+    ds = dclab.new_dataset(path)
+    assert "volume" not in ds.features_innate, "sanity check"
     vol = ds["volume"]
-    # There are a lot of nans, because the contour is not given everywhere
-    vol = vol[~np.isnan(vol)]
-    assert np.allclose(vol[0], 571.0512910465295)
-    assert np.allclose(vol[12], 1008.5405681260276)
+    assert np.allclose(vol, vol_ref, atol=0, rtol=1e-10)
+    assert np.allclose(vol[0], 78.2032528185573, atol=0, rtol=1e-10)
 
 
 def test_get_volume():

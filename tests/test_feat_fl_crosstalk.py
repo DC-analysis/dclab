@@ -1,3 +1,4 @@
+import h5py
 import numpy as np
 
 import pytest
@@ -9,9 +10,20 @@ from dclab.rtdc_dataset import feat_anc_core
 from helper_methods import retrieve_data
 
 
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_fl_crosstalk_2chan():
-    pytest.importorskip("nptdms")
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_2fl-no-image_2017.zip"))
+    path = retrieve_data("fmt-hdf5_fl_2018.zip")
+    # remove the third fluorescence channel
+    with h5py.File(path, "a") as h5:
+        for feat in ["fl3_area", "fl3_max", "fl3_pos", "fl3_width"]:
+            del h5["events"][feat]
+        del h5["events"]["trace"]["fl3_median"]
+        del h5["events"]["trace"]["fl3_raw"]
+        h5.attrs["fluorescence:channel count"] = 2
+        del h5.attrs["fluorescence:channel 3 name"]
+    ds = dclab.new_dataset(path)
+    assert "fl3_max" not in ds, "sanity check"
     # simple example
     analysis = {"calculation": {"crosstalk fl12": 0,
                                 "crosstalk fl21": .1}}

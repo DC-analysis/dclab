@@ -1,3 +1,4 @@
+import h5py
 import numpy as np
 import pytest
 
@@ -55,35 +56,33 @@ def setup_fake_af():
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_0basic():
-    pytest.importorskip("nptdms")
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_fl-image_2016.zip"))
+    ds = dclab.new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
     for cc in ["fl1_pos",
                "frame",
                "size_x",
                "size_y",
-               "contour",
                "area_cvx",
                "circ",
                "image",
+               "mask",
                "trace",
                "fl1_width",
-               "nevents",
                "pos_x",
                "pos_y",
                "fl1_area",
                "fl1_max",
                ]:
         assert cc in ds
+        assert cc in ds.features_innate
 
     # ancillaries
-    for cc in ["deform",
-               "area_um",
-               "aspect",
-               "frame",
-               "index",
+    for cc in ["area_um",
+               "contour",
                "time",
+               "volume",
                ]:
         assert cc in ds
+        assert cc not in ds.features_innate
 
 
 def test_af_0error():
@@ -98,24 +97,37 @@ def test_af_0error():
         raise ValueError("Should have raised KeyError!")
 
 
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_aspect():
-    pytest.importorskip("nptdms")
-    # Aspect ratio of the data
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_fl-image-bright_2017.zip"))
+    path = retrieve_data("fmt-hdf5_mask-contour_2018.zip")
+    # Remove the innate feature to force computation.
+    with h5py.File(path, "a") as h5:
+        aspect_ref = h5["events"]["aspect"][:]
+        del h5["events"]["aspect"]
+    ds = dclab.new_dataset(path)
+    assert "aspect" not in ds.features_innate, "sanity check"
     aspect = ds["aspect"]
-    assert np.sum(aspect > 1) == 904
-    assert np.sum(aspect < 1) == 48
+    assert np.allclose(aspect, ds["size_x"] / ds["size_y"])
+    assert np.allclose(aspect, aspect_ref)
+    assert np.allclose(aspect[0], 2.625)
 
 
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_area_ratio():
-    pytest.importorskip("nptdms")
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_fl-image_2016.zip"))
+    path = retrieve_data("fmt-hdf5_mask-contour_2018.zip")
+    # Remove the innate feature to force computation.
+    with h5py.File(path, "a") as h5:
+        ratio_ref = h5["events"]["area_ratio"][:]
+        del h5["events"]["area_ratio"]
+    ds = dclab.new_dataset(path)
+    assert "area_ratio" not in ds.features_innate, "sanity check"
     comp_ratio = ds["area_ratio"]
     # The convex area is always >= the raw area
     assert np.all(comp_ratio >= 1)
-    assert np.allclose(comp_ratio[0], 1.0196464)
+    assert np.allclose(comp_ratio, ratio_ref)
+    assert np.allclose(comp_ratio[0], 2.1235955)
 
 
 def test_af_deform():
@@ -128,11 +140,11 @@ def test_af_deform():
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 @pytest.mark.parametrize("path", [
-    "fmt-tdms_minimal_2016.zip",
-    "fmt-tdms_fl-image_2016.zip",
-    "fmt-tdms_fl-image-bright_2017.zip",
-    "fmt-tdms_fl-image-large-fov_2017.zip",
-    "fmt-tdms_shapein-2.0.1-no-image_2017.zip",
+    "fmt-hdf5_fl_2018.zip",
+    "fmt-hdf5_mask-contour_2018.zip",
+    "fmt-hdf5_image-bg_2020.zip",
+    "fmt-hdf5_image-mask-blood_2021.zip",
+    "fmt-hdf5_wide-channel_2023.zip",
 ])
 def test_af_method_called_once_with_shared_pipeline(
         fake_af_cleanup_fixture, path):
@@ -140,7 +152,6 @@ def test_af_method_called_once_with_shared_pipeline(
     ancillary features, the `method` itself is only called once. All ancillary
     features that share the `method` will be populated in this single call.
     """
-    pytest.importorskip("nptdms")
     af1, af2 = fake_af_cleanup_fixture
     ds = dclab.new_dataset(retrieve_data(path))
     assert af1.feature_name not in ds.features_innate
@@ -148,38 +159,32 @@ def test_af_method_called_once_with_shared_pipeline(
     assert af1.feature_name in ds
     assert af2.feature_name in ds
 
-    # handle tdms "time" `AncillaryFeature`
-    tdms_time_feature = False
     feats = [af1.feature_name, af2.feature_name]
-    if ds.format == "tdms":
-        tdms_time_feature = True
-        feats.append("time")
 
     assert shared_fake_af_method.calls == 0
-    assert len(ds._ancillaries) == 0 + tdms_time_feature
+    assert len(ds._ancillaries) == 0
 
     _ = ds[af1.feature_name]
     assert shared_fake_af_method.calls == 1
-    assert len(ds._ancillaries) == 2 + tdms_time_feature
+    assert len(ds._ancillaries) == 2
     assert all(k in ds._ancillaries for k in feats)
 
     _ = ds[af2.feature_name]
     assert shared_fake_af_method.calls == 1, "method is not called again"
-    assert len(ds._ancillaries) == 2 + tdms_time_feature
+    assert len(ds._ancillaries) == 2
 
 
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 @pytest.mark.parametrize("path", [
-    "fmt-tdms_minimal_2016.zip",
-    "fmt-tdms_fl-image_2016.zip",
-    "fmt-tdms_fl-image-bright_2017.zip",
-    "fmt-tdms_fl-image-large-fov_2017.zip",
-    "fmt-tdms_shapein-2.0.1-no-image_2017.zip",
+    "fmt-hdf5_fl_2018.zip",
+    "fmt-hdf5_mask-contour_2018.zip",
+    "fmt-hdf5_image-bg_2020.zip",
+    "fmt-hdf5_image-mask-blood_2021.zip",
+    "fmt-hdf5_wide-channel_2023.zip",
 ])
 def test_af_recomputed_on_hash_change(fake_af_cleanup_fixture, path):
     """Check whether features are recomputed when the hash changes"""
-    pytest.importorskip("nptdms")
     af1, af2 = fake_af_cleanup_fixture
     ds = dclab.new_dataset(retrieve_data(path))
     assert af1.feature_name not in ds.features_innate
@@ -201,14 +206,16 @@ def test_af_recomputed_on_hash_change(fake_af_cleanup_fixture, path):
     assert np.allclose(ud2a * 1.1, ud2b)
 
 
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_time():
-    pytest.importorskip("nptdms")
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_minimal_2016.zip"))
+    ds = dclab.new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
+    assert "time" not in ds.features_innate, "sanity check"
     time = ds["time"]
     frame = ds["frame"]
     fr = ds.config["imaging"]["frame rate"]
-    assert np.allclose(time[0], frame[0] / fr, atol=0, rtol=1e-7)
-    assert np.allclose(time[1], 82.526, atol=0, rtol=1e-7)
+    assert np.allclose(time, frame / fr, atol=0, rtol=1e-7)
+    assert np.allclose(time[1], 0.335625, atol=0, rtol=1e-7)
     assert np.all(np.diff(time) > 0)
 
 

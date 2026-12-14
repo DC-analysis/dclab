@@ -9,41 +9,34 @@ from dclab.features import inert_ratio as ir
 from helper_methods import retrieve_data
 
 
-@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
-                            "feat_anc_core.ancillary_feature."
-                            "BadFeatureSizeWarning")
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_inert_ratio_cvx():
-    pytest.importorskip("nptdms")
-    # Brightness of the image
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_fl-image-bright_2017.zip"))
-    # This is something low-level and should not be done in a script.
-    # Remove the brightness columns from RTDCBase to force computation with
-    # the image and contour columns.
-    real_ir = ds._events.pop("inert_ratio_cvx")
-    # This will cause a zero-padding warning:
-    comp_ir = ds["inert_ratio_cvx"]
-    idcompare = ~np.isnan(comp_ir)
-    # ignore first event (no image data)
-    idcompare[0] = False
-    assert np.allclose(real_ir[idcompare], comp_ir[idcompare])
+    path = retrieve_data("fmt-hdf5_image-mask-blood_2021.zip")
+    # Remove the innate feature to force computation from the contour.
+    with h5py.File(path, "a") as h5:
+        real_ir = h5["events"]["inert_ratio_cvx"][:]
+        del h5["events"]["inert_ratio_cvx"]
+    ds = dclab.new_dataset(path)
+    assert "inert_ratio_cvx" not in ds.features_innate, "sanity check"
+    assert np.allclose(real_ir, ds["inert_ratio_cvx"])
 
 
-@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
-                            "feat_anc_core.ancillary_feature."
-                            "BadFeatureSizeWarning")
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_inert_ratio_prnc():
-    pytest.importorskip("nptdms")
-    # Brightness of the image
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_fl-image-bright_2017.zip"))
-    # This will cause a zero-padding warning:
+    ds = dclab.new_dataset(retrieve_data("fmt-hdf5_mask-contour_2018.zip"))
+    # sanity check (computed from the contour)
+    assert "inert_ratio_prnc" not in ds.features_innate
+    assert "tilt" not in ds.features_innate
     prnc = ds["inert_ratio_prnc"]
     raw = ds["inert_ratio_raw"]
-    idcompare = ~np.isnan(prnc)
-    # ignore first event (no image data)
-    idcompare[0] = False
-    diff = (prnc - raw)[idcompare]
-    # only compare the first valid event which seems to be quite close
-    assert np.allclose(diff[0], 0, atol=1.2e-3, rtol=0)
+    # The principal inertia ratio is the maximum inertia ratio over all
+    # rotations of the event.
+    assert np.all(prnc >= np.maximum(raw, 1 / raw) - 1e-9)
+    # For events that are not tilted, the two are almost identical.
+    idx = np.argmin(np.abs(ds["tilt"]))
+    assert np.allclose(prnc[idx], raw[idx], atol=1.2e-3, rtol=0)
 
 
 @pytest.mark.filterwarnings(
@@ -63,23 +56,17 @@ def test_af_inert_ratio_prnc_greater_than_one_issue_212(file):
     assert np.all(prnc >= 1)
 
 
-@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
-                            "feat_anc_core.ancillary_feature."
-                            "BadFeatureSizeWarning")
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_af_inert_ratio_raw():
-    pytest.importorskip("nptdms")
-    # Brightness of the image
-    ds = dclab.new_dataset(retrieve_data("fmt-tdms_fl-image-bright_2017.zip"))
-    # This is something low-level and should not be done in a script.
-    # Remove the brightness columns from RTDCBase to force computation with
-    # the image and contour columns.
-    real_ir = ds._events.pop("inert_ratio_raw")
-    # This will cause a zero-padding warning:
-    comp_ir = ds["inert_ratio_raw"]
-    idcompare = ~np.isnan(comp_ir)
-    # ignore first event (no image data)
-    idcompare[0] = False
-    assert np.allclose(real_ir[idcompare], comp_ir[idcompare])
+    path = retrieve_data("fmt-hdf5_image-mask-blood_2021.zip")
+    # Remove the innate feature to force computation from the contour.
+    with h5py.File(path, "a") as h5:
+        real_ir = h5["events"]["inert_ratio_raw"][:]
+        del h5["events"]["inert_ratio_raw"]
+    ds = dclab.new_dataset(path)
+    assert "inert_ratio_raw" not in ds.features_innate, "sanity check"
+    assert np.allclose(real_ir, ds["inert_ratio_raw"])
 
 
 @pytest.mark.filterwarnings(

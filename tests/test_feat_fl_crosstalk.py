@@ -217,11 +217,3 @@ def test_simple_crosstalk():
     assert np.allclose(fl1, fl1_ctc)
     assert np.allclose(fl2, fl2_ctc)
     assert np.allclose(fl3, fl3_ctc)
-
-
-if __name__ == "__main__":
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()

@@ -172,11 +172,3 @@ def test_reproducible():
                                            ret_idx=True)
     assert np.array_equal(idx1, idx2)
     assert np.array_equal(idx3, idx4)
-
-
-if __name__ == "__main__":
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()

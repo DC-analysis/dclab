@@ -923,11 +923,3 @@ def test_hash():
     tdms_path = retrieve_data("fmt-tdms_fl-image_2016.zip")
     ds = new_dataset(tdms_path)
     assert ds.hash == "92601489292dc9bf9fc040f87d9169c0"
-
-
-if __name__ == "__main__":
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()

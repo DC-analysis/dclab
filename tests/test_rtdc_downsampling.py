@@ -219,11 +219,3 @@ def test_downsample_yes():
     _, _, idx = ds.get_downsampled_scatter(downsample=100, ret_mask=True)
     assert np.sum(idx) == 100
     ds.get_downsampled_scatter(downsample=100)
-
-
-if __name__ == "__main__":
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()

@@ -10,6 +10,7 @@ import pytest
 
 import dclab
 from dclab.rtdc_dataset import RTDCWriter, new_dataset
+from dclab.rtdc_dataset.writer import UnexpectedFeatureDTypeWarning
 from dclab.rtdc_dataset.feat_temp import (
     register_temporary_feature, deregister_temporary_feature)
 
@@ -440,9 +441,16 @@ def test_fl_max_lossless(tmp_path):
     fl2 = np.array([-3, 4, 120], dtype=np.int16)
     fl3 = np.array([1, 2, 3], dtype=np.float64)
     with RTDCWriter(path) as hw:
-        hw.store_feature("fl1_max", fl1)
-        hw.store_feature("fl2_max", fl2)
-        hw.store_feature("fl3_max", fl3)
+        with pytest.warns(UnexpectedFeatureDTypeWarning,
+                          match="'fl1_max'.*'uint32'.*'float64'"):
+            hw.store_feature("fl1_max", fl1)
+        with pytest.warns(UnexpectedFeatureDTypeWarning,
+                          match="'fl2_max'.*'uint32'.*'int32'"):
+            hw.store_feature("fl2_max", fl2)
+        with warnings.catch_warnings():
+            # no warning for valid data
+            warnings.simplefilter("error", UnexpectedFeatureDTypeWarning)
+            hw.store_feature("fl3_max", fl3)
     with h5py.File(path) as h5:
         assert np.all(h5["events/fl1_max"][:] == fl1)
         assert h5["events/fl1_max"].dtype == np.float64
@@ -462,7 +470,8 @@ def test_fl_max_lossless_append(tmp_path):
     with h5py.File(path) as h5:
         assert h5["events/fl1_max"].dtype == np.uint32
 
-    with RTDCWriter(path) as hw:
+    with RTDCWriter(path) as hw, pytest.warns(UnexpectedFeatureDTypeWarning,
+                                              match="'fl1_max'"):
         hw.store_feature("fl1_max", np.array([-3, 4]))
     with h5py.File(path) as h5:
         assert np.all(h5["events/fl1_max"][:] == [1, 2, 3, -3, 4])
@@ -471,7 +480,8 @@ def test_fl_max_lossless_append(tmp_path):
         assert h5["events/fl1_max"].attrs["max"] == 4
 
     with RTDCWriter(path) as hw:
-        hw.store_feature("fl1_max", np.array([0.5]))
+        with pytest.warns(UnexpectedFeatureDTypeWarning, match="'fl1_max'"):
+            hw.store_feature("fl1_max", np.array([0.5]))
         # valid data are stored in the existing dtype
         hw.store_feature("fl1_max", np.array([6]))
     with h5py.File(path) as h5:
@@ -483,7 +493,8 @@ def test_fl_max_lossless_export(tmp_path):
     ds = dclab.new_dataset({"fl1_max": np.array([-20, -1, 0.1, 5.7]),
                             "deform": np.linspace(0.01, 0.1, 4)})
     path = tmp_path / "exported.rtdc"
-    ds.export.hdf5(path, features=["fl1_max", "deform"])
+    with pytest.warns(UnexpectedFeatureDTypeWarning, match="'fl1_max'"):
+        ds.export.hdf5(path, features=["fl1_max", "deform"])
     with dclab.new_dataset(path) as ds2:
         assert np.all(ds2["fl1_max"] == ds["fl1_max"])
 

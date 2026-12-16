@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-import numbers
 
 from . import feat_logic, meta_const, meta_parse
 
@@ -80,13 +79,15 @@ def get_config_value_func(section: str, key: str) -> Callable:
     elif meta_const.config_funcs.get(section, {}).get(key, False):
         func = meta_const.config_funcs[section][key]
     elif section == "online_filter":
-        # Note that for "min" and "max" values we do nothing (None)
         if key.endswith("soft limit"):
             # "online_filter:area_um,deform soft limit"
             func = meta_parse.fbool
         elif key.endswith("polygon points"):
             # "online_filter:area_um,deform polygon points"
             func = meta_parse.f2dfloatarray
+        elif key.endswith(("min", "max")):
+            # "online_filter:area_um min", "online_filter:size_x max"
+            func = meta_parse.fnumber
 
     if func is None:
         return lambda x: x
@@ -112,5 +113,5 @@ def get_config_value_type(section: str, key: str) -> type | None:
             typ = meta_parse.func_types[meta_parse.f2dfloatarray]
         elif key.endswith(("min", "max")):
             # most-general type is a number
-            typ = numbers.Number
+            typ = meta_parse.func_types[meta_parse.fnumber]
     return typ

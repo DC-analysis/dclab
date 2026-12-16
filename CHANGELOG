@@ -3,6 +3,9 @@
    values, which set negative values (old Shape-In data) to zero and
    truncated fractional values (e.g. 0.1); such data are now stored with
    a lossless dtype (#432)
+ - fix: online filter limits (e.g. "[online_filter] area_um min") were
+   loaded as strings from configuration files (`Configuration.save`)
+   (#434)
  - enh: `RTDCWriter` issues an `UnexpectedFeatureDTypeWarning` if feature
    data cannot be stored with the expected dtype (#433)
 0.75.1

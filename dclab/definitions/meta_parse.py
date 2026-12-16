@@ -80,6 +80,23 @@ def fintlist(alist: str | list | tuple) -> list[int]:
     return outlist
 
 
+def fnumber(value: str | float) -> int | float:
+    """Integer or floating point number
+
+    Strings are converted to `int` if possible, otherwise to `float`.
+    Numbers are returned unchanged.
+    """
+    if isinstance(value, str):
+        try:
+            return int(value)
+        except ValueError:
+            return float(value)
+    elif isinstance(value, numbers.Number):
+        return value
+    else:
+        return float(value)
+
+
 def lcstr(astr: str) -> str:
     """lower-case string"""
     return astr.lower()
@@ -93,5 +110,6 @@ func_types = {
     fboolorfloat: (bool, np.bool_, float),
     fint: numbers.Integral,
     fintlist: list,
+    fnumber: numbers.Number,
     float: numbers.Number,
     lcstr: str}

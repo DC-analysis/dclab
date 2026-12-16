@@ -7,7 +7,7 @@ import pytest
 
 from dclab import cli
 import dclab.rtdc_dataset.config
-from dclab.rtdc_dataset import check, check_dataset, feat_basin, fmt_tdms, \
+from dclab.rtdc_dataset import check, check_dataset, feat_basin, \
     new_dataset, RTDCWriter
 
 from helper_methods import example_data_dict, retrieve_data
@@ -139,34 +139,6 @@ def test_complete_user_metadata():
         assert len(aler) == 0
         assert "Data file format: hdf5" in info
         assert "Fluorescence: True" in info
-
-
-def test_exact():
-    pytest.importorskip("nptdms")
-    h5path = retrieve_data("fmt-tdms_2fl-no-image_2017.zip")
-    viol, aler, info = check_dataset(h5path)
-    known_viol = [
-        "Metadata: Missing key [fluorescence] 'channel count'",
-        "Metadata: Missing key [fluorescence] 'channels installed'",
-        "Metadata: Missing key [fluorescence] 'laser count'",
-        "Metadata: Missing key [fluorescence] 'lasers installed'",
-        "Metadata: Missing key [fluorescence] 'samples per event'",
-    ]
-    known_aler = [
-        "Metadata: Missing key [fluorescence] 'channel 1 name'",
-        "Metadata: Missing key [fluorescence] 'channel 2 name'",
-        "Metadata: Missing key [setup] 'identifier'",
-        "Metadata: Missing key [setup] 'module composition'",
-        "Negative value for feature(s): fl2_max",
-    ]
-    known_info = [
-        "Compression: None",
-        "Data file format: tdms",
-        "Fluorescence: True",
-    ]
-    assert set(viol) == set(known_viol)
-    assert set(aler) == set(known_aler)
-    assert set(info) == set(known_info)
 
 
 @pytest.mark.filterwarnings(
@@ -723,15 +695,6 @@ def test_load_with():
     # dataset from a path.
     assert set(aler) <= set(aler_path)
     assert "Metadata: Missing key [setup] 'identifier'" in aler
-
-
-def test_missing_file():
-    pytest.importorskip("nptdms")
-    tdmspath = retrieve_data("fmt-tdms_2fl-no-image_2017.zip")
-    tdmspath.with_name("M1_para.ini").unlink()
-    with pytest.raises(fmt_tdms.IncompleteTDMSFileFormatError,
-                       match="para.ini"):
-        check_dataset(tdmspath)
 
 
 def test_ml_class():

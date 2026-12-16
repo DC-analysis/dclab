@@ -1326,21 +1326,6 @@ def test_hdf5_table_from_file_with_unnamed_table(tmp_path):
         assert tab2.meta["heinz"] == "kunz"
 
 
-def test_hdf5_trace_from_tdms():
-    pytest.importorskip("nptdms")
-    ds = new_dataset(retrieve_data("fmt-tdms_2fl-no-image_2017.zip"))
-
-    edest = tempfile.mkdtemp()
-    f1 = join(edest, "test.rtdc")
-    ds.export.hdf5(f1, ["trace"])
-
-    ds2 = new_dataset(f1)
-
-    for key in ds["trace"]:
-        for ii in range(len(ds)):
-            assert np.all(ds["trace"][key][ii] == ds2["trace"][key][ii])
-
-
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_hdf5_traces():

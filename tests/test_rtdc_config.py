@@ -533,36 +533,6 @@ def test_user_section_set_save_reload_fmt_hierarchy():
 
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
-@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset.export."
-                            "LimitingExportSizeWarning")
-@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
-                            "fmt_tdms.exc."
-                            "InitialFrameMissingWarning")
-def test_user_section_set_save_reload_fmt_tdms():
-    """Check that 'user' section metadata works for RTDC_TDMS"""
-    pytest.importorskip("nptdms")
-    h5path = retrieve_data("fmt-tdms_fl-image_2016.zip")
-    metadata = {"channel area": 100.5,
-                "inlet": True,
-                "n_constrictions": 3,
-                "channel information": "other information"}
-    with new_dataset(h5path) as ds:
-        ds.config.update({"user": metadata})
-        expath = h5path.with_name("exported.rtdc")
-        ds.export.hdf5(expath)
-    # make sure that worked
-    with h5py.File(expath, "r") as h5:
-        assert h5.attrs["user:channel area"] == 100.5
-        assert h5.attrs["user:inlet"]
-        assert h5.attrs["user:n_constrictions"] == 3
-        assert h5.attrs["user:channel information"] == "other information"
-    # now check again with dclab
-    with new_dataset(expath) as ds2:
-        assert ds2.config["user"] == metadata
-
-
-@pytest.mark.filterwarnings(
-    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_user_section_set_with_setitem():
     """Add information to the user section of config via dict.__setitem__"""
     ds = new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))

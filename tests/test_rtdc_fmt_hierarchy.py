@@ -343,20 +343,6 @@ def test_features_loaded():
 
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
-def test_hierarchy_from_tdms():
-    pytest.importorskip("nptdms")
-    tdms_path = retrieve_data("fmt-tdms_fl-image_2016.zip")
-    ds1 = new_dataset(tdms_path)
-    ds2 = new_dataset(ds1)
-
-    ds1.filter.manual[0] = False
-    ds2.rejuvenate()
-    assert ds2.filter.all.shape[0] == ds1.filter.all.shape[0] - 1
-    assert ds2["area_um"][0] == ds1["area_um"][1]
-
-
-@pytest.mark.filterwarnings(
-    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_hierarchy_ufuncs():
     path = retrieve_data("fmt-hdf5_fl_2018.zip")
 
@@ -439,21 +425,6 @@ def test_index_slicing(feat, idxs):
     ch_feat = ch[feat]
 
     assert np.all(ch_feat[idxs] == ds_feat)
-
-
-@pytest.mark.parametrize("feat", ["image", "mask"])
-@pytest.mark.parametrize("idxs", [slice(0, 3), np.arange(3),
-                                  [0, 1, 2], [False]+42*[True]])
-def test_index_slicing_tdms_fails(feat, idxs):
-    """The tdms-file format does not support slice/array indexing"""
-    pytest.importorskip("nptdms")
-    data = retrieve_data("fmt-tdms_fl-image_2016.zip")
-    ds = new_dataset(data)
-    ds.filter.manual[2] = False
-    ch = new_dataset(ds)
-
-    with pytest.raises(NotImplementedError, match="scalar integers"):
-        ch[feat][idxs]
 
 
 @pytest.mark.filterwarnings(

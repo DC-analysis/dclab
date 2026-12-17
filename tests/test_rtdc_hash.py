@@ -19,11 +19,3 @@ def test_hash_hierarchy():
     ds2 = new_dataset(ds1)
     assert ds1.hash == "4ec141f7f86b4887f8437e4c50e0cc54"
     assert ds2.hash == "ecb9bddfff9b2abc28e94bfefdc79f00"
-
-
-if __name__ == "__main__":
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()

@@ -68,11 +68,3 @@ def test_downsample_nan():
     assert np.sum(np.isnan(ds["area_um"][ds.filter.all])) != 0
     # this is the exact test (e.g. for the random state used)
     assert np.sum(np.isnan(ds["area_um"][ds.filter.all])) == 1150
-
-
-if __name__ == "__main__":
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()

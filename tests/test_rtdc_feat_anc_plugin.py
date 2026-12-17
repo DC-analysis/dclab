@@ -1003,15 +1003,6 @@ def test_pf_wrong_length_2():
             ds[pf.feature_name]
 
 
-if __name__ == "__main__":
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()
-            remove_all_plugin_features()
-
-
 def test_pf_missing_required_feature_error_message():
     """The KeyError should name the missing required features (#150)"""
     info = example_plugin_info_single_feature()

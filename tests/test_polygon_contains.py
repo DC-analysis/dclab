@@ -75,12 +75,3 @@ def test_triangle_edges():
     assert not PolygonFilter.point_in_poly(p=(1, .5), poly=poly)
     assert not PolygonFilter.point_in_poly(p=(.5, 0), poly=poly)
     assert not PolygonFilter.point_in_poly(p=(.5, 1), poly=poly)
-
-
-if __name__ == "__main__":
-    test_modsquare_outside()
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()

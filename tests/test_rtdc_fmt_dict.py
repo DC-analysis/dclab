@@ -110,11 +110,3 @@ def test_wrong_things():
         ds.apply_filter(force=["on_purpose_unknown"])
     except ValueError:
         pass
-
-
-if __name__ == "__main__":
-    # Run all tests
-    loc = locals()
-    for key in list(loc.keys()):
-        if key.startswith("test_") and callable(loc[key]):
-            loc[key]()

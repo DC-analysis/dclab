@@ -696,44 +696,33 @@ def test_ic_temp_allzero_issue_183():
         assert cues[0].level == "violation"
 
 
-@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
-                            "feat_anc_core.ancillary_feature."
-                            "BadFeatureSizeWarning")
 def test_invalid_medium():
-    pytest.importorskip("nptdms")
-    h5path = retrieve_data("fmt-tdms_minimal_2016.zip")
-    para = h5path.with_name("M1_para.ini")
-    cfg = para.read_text().split("\n")
-    cfg.insert(3, "Buffer Medium = unknown_bad!")
-    para.write_text("\n".join(cfg))
+    h5path = retrieve_data("fmt-hdf5_mask-contour_2018.zip")
+    with h5py.File(h5path, "a") as h5:
+        h5.attrs["setup:medium"] = "unknown_bad!"
     viol, _, _ = check_dataset(h5path)
     # changed in 0.29.1: medium can now be an arbitrary string
     # except for an empty string.
     assert "Metadata: Invalid value [setup] medium: 'unknown_bad!'" not in viol
 
 
-@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
-                            "feat_anc_core.ancillary_feature."
-                            "BadFeatureSizeWarning")
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.UnknownConfigurationKeyWarning")
 def test_load_with():
-    pytest.importorskip("nptdms")
-    h5path = retrieve_data("fmt-tdms_minimal_2016.zip")
-    known_aler = [
-        "Metadata: Missing key [setup] 'flow rate sample'",
-        "Metadata: Missing key [setup] 'flow rate sheath'",
-        "Metadata: Missing key [setup] 'identifier'",
-        "Metadata: Missing key [setup] 'module composition'",
-        "Metadata: Missing key [setup] 'software version'",
-    ]
-    known_viol = [
-        "Features: wrong event count: 'contour' (14 of 156)",
-        "Features: wrong event count: 'mask' (14 of 156)",
-        "Metadata: Missing key [setup] 'medium'",
-    ]
+    """Check an RTDCBase instance instead of a path"""
+    h5path = retrieve_data("fmt-hdf5_fl_2017.zip")
+    viol_path, aler_path, info_path = check_dataset(h5path)
+    assert len(viol_path) == 8, "sanity check (see `test_basic`)"
     with new_dataset(h5path) as ds:
-        viol, aler, _ = check_dataset(ds)
-        assert set(viol) == set(known_viol)
-        assert set(aler) == set(known_aler)
+        viol, aler, info = check_dataset(ds)
+    assert set(viol) == set(viol_path)
+    assert set(info) == set(info_path)
+    # The configuration warnings are only recorded when loading the
+    # dataset from a path.
+    assert set(aler) <= set(aler_path)
+    assert "Metadata: Missing key [setup] 'identifier'" in aler
 
 
 def test_missing_file():
@@ -757,16 +746,12 @@ def test_ml_class():
         assert "ml_score_001" in cues[0].msg
 
 
-@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
-                            "feat_anc_core.ancillary_feature."
-                            "BadFeatureSizeWarning")
 def test_no_fluorescence():
-    pytest.importorskip("nptdms")
-    h5path = retrieve_data("fmt-tdms_minimal_2016.zip")
+    h5path = retrieve_data("fmt-hdf5_mask-contour_2018.zip")
     _, _, info = check_dataset(h5path)
     known_info = [
         "Compression: None",
-        "Data file format: tdms",
+        "Data file format: hdf5",
         "Fluorescence: False",
     ]
     assert set(info) == set(known_info)
@@ -911,11 +896,10 @@ def test_temperature():
 
 
 def test_wrong_samples_per_event():
-    pytest.importorskip("nptdms")
-    h5path = retrieve_data("fmt-tdms_2fl-no-image_2017.zip")
-    with h5path.with_name("M1_para.ini").open("a") as fd:
-        fd.write("Samples Per Event = 10\n")
+    h5path = retrieve_data("fmt-hdf5_fl_2018.zip")
+    with h5py.File(h5path, "a") as h5:
+        h5.attrs["fluorescence:samples per event"] = 10
     msg = ("Metadata: wrong number of samples per event: fl1_median "
-           "(expected 10, got 566)")
+           "(expected 10, got 177)")
     viol, _, _ = check_dataset(h5path)
     assert msg in viol

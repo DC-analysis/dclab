@@ -1,5 +1,4 @@
 """Test functions for RT-DC configuration metadata"""
-import os
 import pathlib
 import pickle
 import tempfile
@@ -42,9 +41,8 @@ def equals(a, b):
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_config_basic():
-    pytest.importorskip("nptdms")
-    ds = new_dataset(retrieve_data("fmt-tdms_fl-image_2016.zip"))
-    assert ds.config["imaging"]["roi size y"] == 96.
+    ds = new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
+    assert ds.config["imaging"]["roi size y"] == 80
 
 
 def test_config_copy_disable_checks():
@@ -65,8 +63,7 @@ def test_config_copy_disable_checks():
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_config_invalid_key():
-    pytest.importorskip("nptdms")
-    ds = new_dataset(retrieve_data("fmt-tdms_fl-image_2016.zip"))
+    ds = new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
     with warnings.catch_warnings(record=True) as w:
         # Cause all warnings to always be triggered.
         warnings.simplefilter("always")
@@ -90,19 +87,14 @@ def test_config_pickle(path):
     assert equals(ds.config, cfg_unpkl)
 
 
-def test_config_save_load():
-    pytest.importorskip("nptdms")
-    # Download and extract data
-    tdms_path = retrieve_data("fmt-tdms_minimal_2016.zip")
-    ds = new_dataset(tdms_path)
-    cfg_file = tempfile.mktemp(prefix="test_dclab_rtdc_config_")
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
+def test_config_save_load(tmp_path):
+    ds = new_dataset(retrieve_data("fmt-hdf5_image-bg_2020.zip"))
+    cfg_file = tmp_path / "test_dclab_rtdc_config.txt"
     ds.config.save(cfg_file)
     loaded = dccfg.Configuration(files=[cfg_file])
     assert equals(loaded, ds.config)
-    try:
-        os.remove(cfg_file)
-    except OSError:
-        pass
 
 
 @pytest.mark.filterwarnings(
@@ -189,9 +181,8 @@ def test_config_to_json(path):
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_config_update():
-    pytest.importorskip("nptdms")
-    ds = new_dataset(retrieve_data("fmt-tdms_fl-image_2016.zip"))
-    assert ds.config["imaging"]["roi size y"] == 96.
+    ds = new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
+    assert ds.config["imaging"]["roi size y"] == 80
     ds.config["calculation"].update({
         "crosstalk fl12": 0.1,
         "crosstalk fl13": 0.2,

@@ -1,15 +1,18 @@
 """Test tdms file format"""
 import os
+from os.path import join
 import pathlib
 import shutil
 import subprocess
 import sys
 import tempfile
 
+import h5py
 import numpy as np
 import pytest
 
 from dclab import new_dataset
+from dclab.rtdc_dataset import check_dataset, fmt_tdms
 import dclab.rtdc_dataset.fmt_tdms.naming
 
 from helper_methods import retrieve_data
@@ -778,6 +781,148 @@ def test_unicode_paths():
     ds = new_dataset(pp2 / path.name)
     ds.__repr__()
     shutil.rmtree(str(pp2), ignore_errors=True)
+
+
+def test_check_dataset_exact():
+    h5path = retrieve_data("fmt-tdms_2fl-no-image_2017.zip")
+    viol, aler, info = check_dataset(h5path)
+    known_viol = [
+        "Metadata: Missing key [fluorescence] 'channel count'",
+        "Metadata: Missing key [fluorescence] 'channels installed'",
+        "Metadata: Missing key [fluorescence] 'laser count'",
+        "Metadata: Missing key [fluorescence] 'lasers installed'",
+        "Metadata: Missing key [fluorescence] 'samples per event'",
+    ]
+    known_aler = [
+        "Metadata: Missing key [fluorescence] 'channel 1 name'",
+        "Metadata: Missing key [fluorescence] 'channel 2 name'",
+        "Metadata: Missing key [setup] 'identifier'",
+        "Metadata: Missing key [setup] 'module composition'",
+        "Negative value for feature(s): fl2_max",
+    ]
+    known_info = [
+        "Compression: None",
+        "Data file format: tdms",
+        "Fluorescence: True",
+    ]
+    assert set(viol) == set(known_viol)
+    assert set(aler) == set(known_aler)
+    assert set(info) == set(known_info)
+
+
+def test_check_dataset_missing_para_ini():
+    tdmspath = retrieve_data("fmt-tdms_2fl-no-image_2017.zip")
+    tdmspath.with_name("M1_para.ini").unlink()
+    with pytest.raises(fmt_tdms.IncompleteTDMSFileFormatError,
+                       match="para.ini"):
+        check_dataset(tdmspath)
+
+
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
+@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset.export."
+                            "LimitingExportSizeWarning")
+@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
+                            "fmt_tdms.exc."
+                            "InitialFrameMissingWarning")
+def test_config_user_section_set_save_reload():
+    """Check that 'user' section metadata works for RTDC_TDMS"""
+    h5path = retrieve_data("fmt-tdms_fl-image_2016.zip")
+    metadata = {"channel area": 100.5,
+                "inlet": True,
+                "n_constrictions": 3,
+                "channel information": "other information"}
+    with new_dataset(h5path) as ds:
+        ds.config.update({"user": metadata})
+        expath = h5path.with_name("exported.rtdc")
+        ds.export.hdf5(expath)
+    # make sure that worked
+    with h5py.File(expath, "r") as h5:
+        assert h5.attrs["user:channel area"] == 100.5
+        assert h5.attrs["user:inlet"]
+        assert h5.attrs["user:n_constrictions"] == 3
+        assert h5.attrs["user:channel information"] == "other information"
+    # now check again with dclab
+    with new_dataset(expath) as ds2:
+        assert ds2.config["user"] == metadata
+
+
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
+@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
+                            "fmt_tdms.exc.CorruptFrameWarning")
+def test_export_avi(tmp_path):
+    ds = new_dataset(retrieve_data("fmt-tdms_fl-image_2016.zip"))
+
+    f1 = tmp_path / "test.avi"
+    ds.export.avi(path=f1)
+    assert f1.stat()[6] > 1e4, "Resulting file to small, Something went wrong!"
+
+
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
+@pytest.mark.filterwarnings("ignore::dclab.rtdc_dataset."
+                            "fmt_tdms.exc.CorruptFrameWarning")
+def test_export_avi_override(tmp_path):
+    ds = new_dataset(retrieve_data("fmt-tdms_fl-image_2016.zip"))
+
+    f1 = tmp_path / "test.avi"
+    ds.export.avi(f1, override=True)
+    try:
+        ds.export.avi(f1.with_name(f1.stem), override=False)
+    except OSError:
+        pass
+    else:
+        raise ValueError("Should append .avi and not override!")
+
+
+def test_export_hdf5_trace():
+    ds = new_dataset(retrieve_data("fmt-tdms_2fl-no-image_2017.zip"))
+
+    edest = tempfile.mkdtemp()
+    f1 = join(edest, "test.rtdc")
+    ds.export.hdf5(f1, ["trace"])
+
+    ds2 = new_dataset(f1)
+
+    for key in ds["trace"]:
+        for ii in range(len(ds)):
+            assert np.all(ds["trace"][key][ii] == ds2["trace"][key][ii])
+
+
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
+def test_hierarchy():
+    tdms_path = retrieve_data("fmt-tdms_fl-image_2016.zip")
+    ds1 = new_dataset(tdms_path)
+    ds2 = new_dataset(ds1)
+
+    ds1.filter.manual[0] = False
+    ds2.rejuvenate()
+    assert ds2.filter.all.shape[0] == ds1.filter.all.shape[0] - 1
+    assert ds2["area_um"][0] == ds1["area_um"][1]
+
+
+@pytest.mark.parametrize("feat", ["image", "mask"])
+@pytest.mark.parametrize("idxs", [slice(0, 3), np.arange(3),
+                                  [0, 1, 2], [False]+42*[True]])
+def test_hierarchy_index_slicing_fails(feat, idxs):
+    """The tdms-file format does not support slice/array indexing"""
+    data = retrieve_data("fmt-tdms_fl-image_2016.zip")
+    ds = new_dataset(data)
+    ds.filter.manual[2] = False
+    ch = new_dataset(ds)
+
+    with pytest.raises(NotImplementedError, match="scalar integers"):
+        ch[feat][idxs]
+
+
+@pytest.mark.filterwarnings(
+    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
+def test_hash():
+    tdms_path = retrieve_data("fmt-tdms_fl-image_2016.zip")
+    ds = new_dataset(tdms_path)
+    assert ds.hash == "92601489292dc9bf9fc040f87d9169c0"
 
 
 if __name__ == "__main__":

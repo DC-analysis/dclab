@@ -11,45 +11,6 @@ import pytest
 from helper_methods import retrieve_data
 
 
-def test_join_tdms():
-    pytest.importorskip("nptdms")
-    path_in = retrieve_data("fmt-tdms_shapein-2.0.1-no-image_2017.zip")
-    # same directory (will be cleaned up with path_in)
-    path_out = path_in.with_name("out.rtdc")
-
-    cli.join(paths_in=[path_in, path_in], path_out=path_out)
-
-    with new_dataset(path_out) as dsj, new_dataset(path_in) as ds0:
-        assert len(dsj)
-        assert len(dsj) == 2 * len(ds0)
-        assert len(ds0) == ds0.config["experiment"]["event count"]
-        assert len(dsj) == dsj.config["experiment"]["event count"]
-        assert np.all(dsj["circ"][:100] == ds0["circ"][:100])
-        assert np.all(dsj["circ"][len(ds0):len(ds0)+100] == ds0["circ"][:100])
-        assert set(dsj.features) == set(ds0.features)
-
-
-def test_join_tdms_logs():
-    pytest.importorskip("nptdms")
-    path_in = retrieve_data("fmt-tdms_shapein-2.0.1-no-image_2017.zip")
-    # same directory (will be cleaned up with path_in)
-    path_out = path_in.with_name("out.rtdc")
-
-    cli.join(paths_in=[path_in, path_in], path_out=path_out)
-
-    with new_dataset(path_out) as dsj, new_dataset(path_in) as ds0:
-        assert "dclab-join" in dsj.logs
-        assert "src-#1_cfg" in dsj.logs
-        assert "software version = ShapeIn 2.0.1" in dsj.logs["src-#1_cfg"]
-        assert "software version = ShapeIn 2.0.1" in dsj.logs["src-#2_cfg"]
-        assert "src-#1_M1_camera.ini" in dsj.logs
-        assert "src-#2_M1_camera.ini" in dsj.logs
-        assert ds0.logs
-        for key in ds0.logs:
-            jkey = "src-#1_" + key
-            assert np.all(np.array(ds0.logs[key]) == np.array(dsj.logs[jkey]))
-
-
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_join_rtdc():

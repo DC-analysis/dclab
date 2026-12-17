@@ -21,15 +21,6 @@ def test_hash_hierarchy():
     assert ds2.hash == "ecb9bddfff9b2abc28e94bfefdc79f00"
 
 
-@pytest.mark.filterwarnings(
-    "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
-def test_hash_tdms():
-    pytest.importorskip("nptdms")
-    tdms_path = retrieve_data("fmt-tdms_fl-image_2016.zip")
-    ds = new_dataset(tdms_path)
-    assert ds.hash == "92601489292dc9bf9fc040f87d9169c0"
-
-
 if __name__ == "__main__":
     # Run all tests
     loc = locals()

@@ -192,9 +192,7 @@ def test_hierarchy_shape_trace():
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_event_count():
-    pytest.importorskip("nptdms")
-    tdms_path = retrieve_data("fmt-tdms_fl-image_2016.zip")
-    ds = new_dataset(tdms_path)
+    ds = new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
     ds.filter.manual[0] = False
     ch = new_dataset(ds)
     assert ds.config["experiment"]["event count"] == len(ds)
@@ -311,19 +309,19 @@ def test_features():
 
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
-@pytest.mark.filterwarnings(
-    "ignore::dclab.rtdc_dataset.config.UnknownConfigurationKeyWarning")
 def test_feature_contained():
-    pytest.importorskip("nptdms")
-    path_im = retrieve_data("fmt-tdms_fl-image_2016.zip")
-    ds_im = new_dataset(path_im)
-    path_no_im = retrieve_data("fmt-tdms_2fl-no-image_2017.zip")
-    ds_no_im = new_dataset(path_no_im)
+    ds_im = new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
+    ds_no_im = new_dataset(example_data_dict(size=10,
+                                             keys=["area_um", "deform"]))
+    ch_im = new_dataset(ds_im)
+    ch_no_im = new_dataset(ds_no_im)
 
-    assert "image" in ds_im
-    assert "mask" in ds_im
-    assert "image" not in ds_no_im
-    assert "mask" not in ds_no_im
+    for ds in [ds_im, ch_im]:
+        assert "image" in ds
+        assert "mask" in ds
+    for ds in [ds_no_im, ch_no_im]:
+        assert "image" not in ds
+        assert "mask" not in ds
 
 
 @pytest.mark.filterwarnings(
@@ -639,9 +637,7 @@ def test_readonly():
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_same_hash_different_identifier():
-    pytest.importorskip("nptdms")
-    tdms_path = retrieve_data("fmt-tdms_fl-image_2016.zip")
-    ds1 = new_dataset(tdms_path)
+    ds1 = new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
     ds1.filter.manual[0] = False
     ch1 = new_dataset(ds1)
     ch2 = new_dataset(ds1)

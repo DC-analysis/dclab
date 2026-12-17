@@ -15,11 +15,10 @@ def test_hash_dict():
 @pytest.mark.filterwarnings(
     "ignore::dclab.rtdc_dataset.config.WrongConfigurationTypeWarning")
 def test_hash_hierarchy():
-    pytest.importorskip("nptdms")
-    tdms_path = retrieve_data("fmt-tdms_fl-image_2016.zip")
-    ds1 = new_dataset(tdms_path)
+    ds1 = new_dataset(retrieve_data("fmt-hdf5_fl_2018.zip"))
     ds2 = new_dataset(ds1)
-    assert ds2.hash == "3e942ba6e1cb333d3607edaba5f2c618"
+    assert ds1.hash == "4ec141f7f86b4887f8437e4c50e0cc54"
+    assert ds2.hash == "ecb9bddfff9b2abc28e94bfefdc79f00"
 
 
 @pytest.mark.filterwarnings(
